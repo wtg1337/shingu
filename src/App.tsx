@@ -4950,7 +4950,7 @@ function ChatPage({
     for (const app of appsList) {
       if (app?.status !== "승인 완료") continue
       const ride = ridesList.find((r) => r?.id === app.rideId)
-      if (!ride) continue
+      if (!ride || ride.status === "완료") continue
 
       const isMyApplication =
         app.riderId === currentUserId ||
@@ -5008,9 +5008,22 @@ function ChatPage({
     carpoolFlow?.applications,
   ])
 
+  const completedRideIds = useMemo(
+    () =>
+      new Set(
+        (carpoolFlow?.rides || [])
+          .filter((ride) => ride?.status === "완료")
+          .map((ride) => ride.id),
+      ),
+    [carpoolFlow?.rides],
+  )
+
   const myChatRooms = useMemo(
-    () => getRoomsForUser(currentUserId, currentLoginId),
-    [currentUserId, currentLoginId, realtimeChatState],
+    () =>
+      getRoomsForUser(currentUserId, currentLoginId).filter(
+        (room) => !room?.rideId || !completedRideIds.has(room.rideId),
+      ),
+    [currentUserId, currentLoginId, realtimeChatState, completedRideIds],
   )
 
   const selectedChat = useMemo(
@@ -5022,6 +5035,19 @@ function ChatPage({
       ) || null,
     [myChatRooms, selectedChatId],
   )
+
+  // 열려 있던 채팅방이 전원 정산 완료로 삭제되면 자동으로 목록으로 복귀
+  useEffect(() => {
+    if (!selectedChatId) return
+    if (!selectedChat) {
+      setSelectedChatId(null)
+      setSettlementConfirmOpen(false)
+      showAppToast(
+        "모든 탑승자의 정산이 완료되어 채팅방이 자동 삭제되었습니다.",
+        "info",
+      )
+    }
+  }, [selectedChatId, selectedChat])
 
   const selectedFlowRide = useMemo(
     () =>
@@ -5255,13 +5281,31 @@ function ChatPage({
                 (selectedFlowRide.driverId === currentUserId ||
                   selectedFlowRide.driverId === currentLoginId),
             )
+          const approvedAppsForRide = (carpoolFlow?.applications || []).filter(
+            (app) =>
+              app.rideId === selectedFlowRide.id && app.status === "승인 완료",
+          )
+          const totalPassengerCount = Math.max(1, approvedAppsForRide.length)
+          const settledPassengerCount = approvedAppsForRide.filter(
+            (app) => app.settled,
+          ).length
+          const isMySettlementDone = approvedAppsForRide.some(
+            (app) =>
+              app.settled &&
+              (app.riderId === currentUserId ||
+                (Boolean(currentLoginId) && app.riderId === currentLoginId)),
+          )
           return (
             <section className="chat-settlement-card">
-              <span className="tag waiting">정산 대기</span>
+              <span className="tag waiting">
+                정산 대기 ({settledPassengerCount}/{totalPassengerCount}명 완료)
+              </span>
               <strong>
                 {isDriverInChat
-                  ? "운행이 종료되었습니다. 탑승자의 정산을 기다리고 있어요."
-                  : "운행이 종료되었습니다. 아래 버튼을 눌러 정산을 완료해 주세요."}
+                  ? "운행이 종료되었습니다. 모든 탑승자 정산 완료 시 채팅방이 자동 삭제됩니다."
+                  : isMySettlementDone
+                    ? "내 정산이 완료되었습니다. 다른 탑승자 정산 완료를 기다리고 있어요."
+                    : "운행이 종료되었습니다. 아래 버튼을 눌러 정산을 완료해 주세요."}
               </strong>
               <p>
                 {selectedFlowRide.start} → {selectedFlowRide.destination} ·{" "}
@@ -5277,6 +5321,11 @@ function ChatPage({
                 >
                   <WalletCards /> 정산 요청 다시 보내기
                 </Button>
+              ) : isMySettlementDone ? (
+                <span className="bubble-settlement-card__done">
+                  <Check /> 내 정산 완료 ({settledPassengerCount}/
+                  {totalPassengerCount}명)
+                </span>
               ) : (
                 <Button onClick={() => setSettlementConfirmOpen(true)}>
                   <WalletCards /> {selectedFlowRide.price.toLocaleString()} P 정산하기
@@ -5310,12 +5359,27 @@ function ChatPage({
                       (selectedFlowRide.driverId === currentUserId ||
                         selectedFlowRide.driverId === currentLoginId),
                   )
+                const isMySettlementDone = Boolean(
+                  selectedFlowRide &&
+                    (carpoolFlow?.applications || []).some(
+                      (app) =>
+                        app.rideId === selectedFlowRide.id &&
+                        app.status === "승인 완료" &&
+                        app.settled &&
+                        (app.riderId === currentUserId ||
+                          (Boolean(currentLoginId) &&
+                            app.riderId === currentLoginId)),
+                    ),
+                )
 
                 if (msg?.messageType === "settlement") {
-                  const isCompletedMsg = (msg?.text || "").includes("정산 완료")
+                  const isCompletedMsg =
+                    (msg?.text || "").includes("정산 완료") ||
+                    (msg?.text || "").includes("정산 진행")
                   const canPassengerSettle =
                     !isCompletedMsg &&
                     !isDriverInChat &&
+                    !isMySettlementDone &&
                     selectedFlowRide?.status === "정산 대기"
                   return (
                     <div
@@ -5681,15 +5745,23 @@ function ChatPage({
                 </Button>
                 <Button
                   onClick={() => {
-                    settleCarpoolRide(selectedFlowRide.id, {
+                    const result = settleCarpoolRide(selectedFlowRide.id, {
                       id: currentUserId,
                       name: account?.name,
                     })
                     setSettlementConfirmOpen(false)
-                    showAppToast(
-                      `${selectedFlowRide.price.toLocaleString()} P 정산이 완료되었습니다!`,
-                      "success",
-                    )
+                    if (result.allSettled) {
+                      setSelectedChatId(null)
+                      showAppToast(
+                        `${selectedFlowRide.price.toLocaleString()} P 정산 완료! 모든 탑승자가 정산을 마쳐 채팅방이 자동 삭제되었습니다.`,
+                        "success",
+                      )
+                    } else {
+                      showAppToast(
+                        `${selectedFlowRide.price.toLocaleString()} P 내 정산 완료 (${result.settledCount}/${result.totalCount}명). 전원 완료 시 채팅방이 자동 삭제됩니다.`,
+                        "success",
+                      )
+                    }
                   }}
                 >
                   {selectedFlowRide.price.toLocaleString()} P 정산 완료

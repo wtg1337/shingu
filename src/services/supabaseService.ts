@@ -833,6 +833,7 @@ export async function supabaseGetApplications(): Promise<
       driverId: carpoolDriverMap.get(String(item.carpool_id)) || "",
       createdAt: item.created_at || new Date().toISOString(),
       status: fromDbRequestStatus(item.status),
+      settled: item.status === "completed",
     }))
   } catch (err) {
     console.warn("supabaseGetApplications failed:", err)
@@ -975,6 +976,49 @@ export async function supabaseUpdateApplicationStatus(
     return true
   } catch (err) {
     console.warn("supabaseUpdateApplicationStatus failed:", err)
+    return false
+  }
+}
+
+export async function supabaseMarkPassengerSettled(
+  carpoolId: string,
+  passengerId?: string,
+): Promise<boolean> {
+  if (!isSupabaseConfigured() || !isValidUuid(carpoolId)) return false
+  try {
+    let targetPassengerId = passengerId
+    if (!isValidUuid(targetPassengerId)) {
+      const currentUser = await supabaseGetCurrentUser()
+      targetPassengerId = currentUser?.id
+    }
+    if (!isValidUuid(targetPassengerId)) return false
+
+    const { error } = await supabase
+      .from("carpool_requests")
+      .update({ status: "completed" })
+      .eq("carpool_id", carpoolId)
+      .eq("passenger_id", targetPassengerId)
+    if (error) throw error
+    return true
+  } catch (err) {
+    console.warn("supabaseMarkPassengerSettled failed:", err)
+    return false
+  }
+}
+
+export async function supabaseDeleteChatMessagesForCarpool(
+  carpoolId: string,
+): Promise<boolean> {
+  if (!isSupabaseConfigured() || !isValidUuid(carpoolId)) return false
+  try {
+    const { error } = await supabase
+      .from("messages")
+      .delete()
+      .eq("carpool_id", carpoolId)
+    if (error) throw error
+    return true
+  } catch (err) {
+    console.warn("supabaseDeleteChatMessagesForCarpool failed:", err)
     return false
   }
 }

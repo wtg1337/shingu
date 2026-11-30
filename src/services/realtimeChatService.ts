@@ -2,6 +2,7 @@ import { supabase, isSupabaseConfigured } from "../lib/supabase"
 import type { Role } from "../types/domain"
 import { DIRECT_ROUTE_LABEL } from "./routeWaypointService"
 import {
+  supabaseDeleteChatMessagesForCarpool,
   supabaseGetMessages,
   supabaseSendMessage,
   type DbMessageRow,
@@ -158,6 +159,11 @@ function initRealtimeTransport() {
             | undefined
           if (!incomingRoom?.id) return
           mergeIncomingRoom(incomingRoom)
+        })
+        .on("broadcast", { event: "chat_room_deleted" }, (payload) => {
+          const deletedRideId = String(payload?.payload?.rideId || "").trim()
+          if (!deletedRideId) return
+          removeLocalChatRoomsByRideId(deletedRideId)
         })
         .on(
           "postgres_changes",
@@ -678,6 +684,57 @@ export function leaveRealtimeChatRoom(roomId: string, userId: string): void {
     .filter((room) => room.participants.length > 0)
 
   saveChatState({ ...current, rooms: nextRooms }, true)
+}
+
+export function removeLocalChatRoomsByRideId(rideId: string): void {
+  const cleanRideId = (rideId || "").trim()
+  if (!cleanRideId) return
+  const current = readChatState()
+  const removedRoomIds = new Set(
+    current.rooms
+      .filter((room) => room.rideId === cleanRideId || room.id === cleanRideId)
+      .map((room) => room.id),
+  )
+  if (removedRoomIds.size === 0) return
+
+  const nextRooms = current.rooms.filter((room) => !removedRoomIds.has(room.id))
+  const nextMessagesByRoom: Record<string, RealtimeChatMessage[]> = {}
+  Object.entries(current.messagesByRoom || {}).forEach(([roomId, msgs]) => {
+    if (!removedRoomIds.has(roomId)) {
+      nextMessagesByRoom[roomId] = msgs
+    }
+  })
+
+  saveChatState(
+    {
+      rooms: nextRooms,
+      messagesByRoom: nextMessagesByRoom,
+    },
+    true,
+  )
+}
+
+export function deleteChatRoomsByRideId(rideId: string): void {
+  const cleanRideId = (rideId || "").trim()
+  if (!cleanRideId) return
+
+  removeLocalChatRoomsByRideId(cleanRideId)
+
+  if (isSupabaseConfigured()) {
+    void supabaseDeleteChatMessagesForCarpool(cleanRideId)
+    try {
+      supabase
+        .channel("shingu-live-chat")
+        .send({
+          type: "broadcast",
+          event: "chat_room_deleted",
+          payload: { rideId: cleanRideId },
+        })
+        .catch(() => {})
+    } catch {
+      // 무시
+    }
+  }
 }
 
 export function formatChatTimestamp(isoOrLabel?: string | null): string {

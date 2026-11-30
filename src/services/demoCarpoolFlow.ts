@@ -17,9 +17,12 @@ import {
   supabaseGetReviews,
   supabaseSubmitReview,
   supabaseRecordCarpoolSettlement,
+  supabaseMarkPassengerSettled,
 } from "./supabaseService"
 import {
+  deleteChatRoomsByRideId,
   getOrCreateCarpoolChatRoom,
+  removeLocalChatRoomsByRideId,
   sendRealtimeChatMessage,
 } from "./realtimeChatService"
 import {
@@ -68,6 +71,7 @@ export type DemoCarpoolApplication = {
   driverId: string
   createdAt: string
   status: CarpoolApplicationStatus
+  settled?: boolean
 }
 
 export type DemoCarpoolReview = {
@@ -612,14 +616,59 @@ export function endCarpoolRide(rideId: string) {
 export function settleCarpoolRide(
   rideId: string,
   payer?: { id?: string; name?: string },
-) {
+): { allSettled: boolean; settledCount: number; totalCount: number } {
   const ride = snapshot.rides.find((item) => item.id === rideId)
-  if (!ride || ride.settlementStatus !== "정산 대기") return
+  if (!ride || ride.settlementStatus !== "정산 대기") {
+    return { allSettled: false, settledCount: 0, totalCount: 0 }
+  }
+
+  const approvedApps = snapshot.applications.filter(
+    (item) => item.rideId === rideId && item.status === "승인 완료",
+  )
+  const payerId = (payer?.id || "").trim()
+  const matchedPayerApp = payerId
+    ? approvedApps.find((item) => item.riderId === payerId)
+    : approvedApps.find((item) => !item.settled) || approvedApps[0]
+
+  // 이미 정산을 마친 탑승자의 중복 정산 방지
+  if (matchedPayerApp?.settled) {
+    const settledCount = approvedApps.filter((a) => a.settled).length
+    return {
+      allSettled: approvedApps.length > 0 && settledCount >= approvedApps.length,
+      settledCount,
+      totalCount: approvedApps.length,
+    }
+  }
+
+  const resolvedPayerId = payerId || matchedPayerApp?.riderId || "user-rider"
+  const resolvedPayerName =
+    payer?.name || matchedPayerApp?.riderName || "탑승자"
+
+  const nextApplications = snapshot.applications.map((item) => {
+    if (matchedPayerApp && item.id === matchedPayerApp.id) {
+      return { ...item, settled: true }
+    }
+    return item
+  })
+
+  const updatedApprovedApps = nextApplications.filter(
+    (item) => item.rideId === rideId && item.status === "승인 완료",
+  )
+  const totalCount = Math.max(1, updatedApprovedApps.length)
+  const settledCount =
+    updatedApprovedApps.length > 0
+      ? updatedApprovedApps.filter((item) => item.settled).length
+      : 1
+  const allSettled =
+    updatedApprovedApps.length === 0 || settledCount >= updatedApprovedApps.length
+
   const settledAt = new Date().toISOString()
+
   save({
     ...snapshot,
+    applications: nextApplications,
     rides: snapshot.rides.map((item) =>
-      item.id === rideId
+      item.id === rideId && allSettled
         ? {
             ...item,
             status: "완료",
@@ -630,17 +679,36 @@ export function settleCarpoolRide(
     ),
   })
 
-  // 채팅방에 정산 완료 메시지 전송 (로컬 즉시 반영 + Supabase Realtime 동기화)
-  const approvedApp = snapshot.applications.find(
-    (item) => item.rideId === rideId && item.status === "승인 완료",
-  )
-  const payerId = payer?.id || approvedApp?.riderId || "user-rider"
-  const payerName = payer?.name || approvedApp?.riderName || "탑승자"
-  if (approvedApp || payer?.id) {
+  deductDemoPoints(ride.price)
+
+  if (isSupabaseConfigured()) {
+    void supabaseMarkPassengerSettled(rideId, resolvedPayerId).catch(console.warn)
+    supabaseRecordCarpoolSettlement({
+      driverId: ride.driverId,
+      carpoolId: ride.id,
+      amount: ride.price,
+    })
+      .then(() => {
+        void syncPointWalletWithSupabase()
+      })
+      .catch(console.warn)
+  }
+
+  if (allSettled) {
+    // 모든 탑승자 인원이 정산 완료되면 카풀 완료 처리 및 채팅방 자동 삭제
+    if (isSupabaseConfigured()) {
+      supabaseUpdateRideStatus(rideId, "완료", {
+        settledAt,
+        settlementStatus: "정산 완료",
+      }).catch(console.warn)
+    }
+    deleteChatRoomsByRideId(rideId)
+  } else {
+    // 일부 탑승자만 정산 완료한 경우 채팅방에 진행률 안내 메시지 전송
     const { room } = getOrCreateCarpoolChatRoom({
       currentUser: {
-        id: payerId,
-        name: payerName,
+        id: resolvedPayerId,
+        name: resolvedPayerName,
         role: "rider",
       },
       counterpart: {
@@ -661,30 +729,14 @@ export function settleCarpoolRide(
     })
     sendRealtimeChatMessage({
       roomId: room.id,
-      senderId: payerId,
-      senderName: payerName,
-      text: `[정산 완료] ${ride.price.toLocaleString()} P 카풀 정산이 완료되었습니다. 안전한 운행 감사합니다!`,
+      senderId: resolvedPayerId,
+      senderName: resolvedPayerName,
+      text: `[정산 진행] ${resolvedPayerName}님이 ${ride.price.toLocaleString()} P 정산을 완료했습니다. (${settledCount}/${totalCount}명 완료)`,
       messageType: "settlement",
     })
   }
 
-  deductDemoPoints(ride.price)
-
-  if (isSupabaseConfigured()) {
-    supabaseUpdateRideStatus(rideId, "완료", {
-      settledAt,
-      settlementStatus: "정산 완료",
-    }).catch(console.warn)
-    supabaseRecordCarpoolSettlement({
-      driverId: ride.driverId,
-      carpoolId: ride.id,
-      amount: ride.price,
-    })
-      .then(() => {
-        void syncPointWalletWithSupabase()
-      })
-      .catch(console.warn)
-  }
+  return { allSettled, settledCount, totalCount }
 }
 
 export function updateCarpoolRidesTimeAndDate(params: {
@@ -823,6 +875,13 @@ export async function syncCarpoolWithSupabase() {
 
     const revMap = new Map<string, DemoCarpoolReview>()
     remoteReviews.forEach((rev) => revMap.set(rev.id, rev))
+
+    // 모든 탑승자 정산이 완료된 카풀의 채팅방은 자동 정리
+    remoteRides.forEach((remoteRide) => {
+      if (remoteRide.status === "완료") {
+        removeLocalChatRoomsByRideId(remoteRide.id)
+      }
+    })
 
     const nextState: DemoCarpoolState = {
       ...snapshot,
