@@ -2426,3 +2426,52 @@ h3 { font-size: 16px; }
     height: 76px !important;
   }
 }
+
+/* 모바일 화면 UI/UX 최종 다듬기 (안전 영역, 바코드 SVG 반응형, 가로 넘침 방지) */
+.mileage-barcode-canvas svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+@media (max-width: 560px) {
+  html,
+  body,
+  .app-shell {
+    overflow-x: hidden;
+  }
+
+  .bottom-nav {
+    padding-bottom: max(10px, env(safe-area-inset-bottom, 10px));
+    height: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .chat-input {
+    padding-bottom: max(10px, env(safe-area-inset-bottom, 10px));
+  }
+
+  .sheet-content {
+    padding-bottom: max(28px, calc(20px + env(safe-area-inset-bottom, 12px)));
+  }
+
+  .route-metrics-badge {
+    font-size: 10px;
+    padding: 4px 8px;
+    line-height: 1.35;
+  }
+
+  .bubble-settlement-card {
+    max-width: 100%;
+  }
+
+  .eta-summary {
+    grid-template-columns: auto 1fr;
+    row-gap: 3px;
+  }
+
+  .eta-summary small {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

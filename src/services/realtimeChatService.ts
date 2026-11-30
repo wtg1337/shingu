@@ -169,6 +169,20 @@ function initRealtimeTransport() {
           },
         )
         .subscribe()
+
+      supabase.auth.onAuthStateChange((event) => {
+        if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+          void syncMessagesFromSupabase()
+        }
+      })
+      window.addEventListener("focus", () => {
+        void syncMessagesFromSupabase()
+      })
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          void syncMessagesFromSupabase()
+        }
+      })
     } catch {
       // Supabase Realtime 연결 실패 시 로컬/BroadcastChannel 폴백 유지
     }

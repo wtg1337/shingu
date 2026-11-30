@@ -22,7 +22,11 @@ import {
   getOrCreateCarpoolChatRoom,
   sendRealtimeChatMessage,
 } from "./realtimeChatService"
-import { refundDemoPoints } from "./demoPoints"
+import {
+  deductDemoPoints,
+  refundDemoPoints,
+  syncPointWalletWithSupabase,
+} from "./demoPoints"
 import { showAppToast } from "./dialogService"
 import { supabase, isSupabaseConfigured } from "../lib/supabase"
 
@@ -664,6 +668,8 @@ export function settleCarpoolRide(
     })
   }
 
+  deductDemoPoints(ride.price)
+
   if (isSupabaseConfigured()) {
     supabaseUpdateRideStatus(rideId, "완료", {
       settledAt,
@@ -673,7 +679,11 @@ export function settleCarpoolRide(
       driverId: ride.driverId,
       carpoolId: ride.id,
       amount: ride.price,
-    }).catch(console.warn)
+    })
+      .then(() => {
+        void syncPointWalletWithSupabase()
+      })
+      .catch(console.warn)
   }
 }
 

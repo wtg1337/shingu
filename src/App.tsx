@@ -6649,12 +6649,15 @@ function SheetView({
       mileageBarcodeRef.current.replaceChildren()
       JsBarcode(mileageBarcodeRef.current, mileageMemberCode, {
         format: "CODE128",
-        lineColor: "#000000",
+        lineColor: "#173653",
         background: "#ffffff",
-        width: 2,
-        height: 84,
-        displayValue: false,
-        margin: 14,
+        width: 1.8,
+        height: 82,
+        displayValue: true,
+        fontSize: 13,
+        fontOptions: "bold",
+        textMargin: 6,
+        margin: 10,
       })
     } catch {
       setMileageBarcodeError(
@@ -7155,13 +7158,15 @@ function SheetView({
     appliedRideIds.includes(ride.id) ||
     Boolean(
       ride.flowRideId &&
-      carpoolFlow.applications.some(
-        (application) =>
-          application.rideId === ride.flowRideId &&
-          application.riderId === account.id ||
-          application.riderId === "user-rider" ||
-          application.riderId === "demo-rider",
-      ),
+        carpoolFlow.applications.some(
+          (application) =>
+            application.rideId === ride.flowRideId &&
+            application.status !== "취소 완료" &&
+            application.status !== "거절 완료" &&
+            (application.riderId === account.id ||
+              (Boolean(account.loginId) &&
+                application.riderId === account.loginId)),
+        ),
     )
   const applyToMatchRide = (ride: MatchRide) => {
     if (isRideApplied(ride)) return
@@ -11740,10 +11745,28 @@ export default function App() {
   const [account, setAccount] = useState<AccountData>(() =>
     readDemoData("account", defaultAccount),
   )
-  const mileageBalance = useMemo(
-    () => getDemoMileageBalance(account.id, role),
-    [account.id, role],
-  )
+  const mileageBalance = useMemo(() => {
+    const baseMileage = getDemoMileageBalance(account.id, role)
+    const completedRides = (carpoolFlow?.rides || []).filter(
+      (ride) => ride.status === "완료",
+    )
+    const earnedMileage = completedRides.reduce((sum, ride) => {
+      const isParticipant =
+        role === "driver"
+          ? ride.driverId === account.id ||
+            (Boolean(account.loginId) && ride.driverId === account.loginId)
+          : (carpoolFlow?.applications || []).some(
+              (app) =>
+                app.rideId === ride.id &&
+                app.status === "승인 완료" &&
+                (app.riderId === account.id ||
+                  (Boolean(account.loginId) && app.riderId === account.loginId)),
+            )
+      if (!isParticipant) return sum
+      return sum + Math.max(0, Math.round((Number(ride.price) || 0) * 0.1))
+    }, 0)
+    return baseMileage + earnedMileage
+  }, [account.id, account.loginId, role, carpoolFlow?.rides, carpoolFlow?.applications])
   const [selectedBadges, setSelectedBadges] = useState<Record<Role, string[]>>(
     () => readDemoData("selected-badges", defaultSelectedBadges),
   )

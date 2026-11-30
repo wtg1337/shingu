@@ -3,7 +3,7 @@ import {
   supabaseGetPointBalance,
   supabaseGetPointTransactions,
 } from "./supabaseService"
-import { isSupabaseConfigured } from "../lib/supabase"
+import { isSupabaseConfigured, supabase } from "../lib/supabase"
 
 export type DemoPaymentMethod = "카카오페이" | "토스페이" | "신용카드 간편결제"
 
@@ -136,6 +136,16 @@ export function refundDemoPoints(amount: number): DemoPointCharge | null {
   return refundCharge
 }
 
+export function deductDemoPoints(amount: number): number {
+  if (!Number.isSafeInteger(amount) || amount <= 0) return snapshot.balance
+  const nextBalance = Math.max(0, snapshot.balance - amount)
+  publish({
+    ...snapshot,
+    balance: nextBalance,
+  })
+  return nextBalance
+}
+
 export async function syncPointWalletWithSupabase(userId?: string) {
   if (!isSupabaseConfigured()) return
   try {
@@ -144,9 +154,9 @@ export async function syncPointWalletWithSupabase(userId?: string) {
       supabaseGetPointTransactions(userId),
     ])
     if (remoteBalance !== null || remoteTxs.length > 0) {
-      let runningBalance = remoteBalance ?? snapshot.balance
+      const runningBalance = remoteBalance ?? snapshot.balance
       const mappedCharges: DemoPointCharge[] = remoteTxs
-        .filter((tx: any) => tx.type === "charge")
+        .filter((tx: any) => tx.type === "charge" || tx.type === "settlement")
         .map((tx: any) => ({
           id: String(tx.id),
           amount: Number(tx.amount) || 0,
@@ -155,13 +165,51 @@ export async function syncPointWalletWithSupabase(userId?: string) {
           balanceAfter: runningBalance,
           status: "데모 충전 완료" as const,
         }))
-      publish({
-        balance: runningBalance,
-        charges: mappedCharges.length > 0 ? mappedCharges : snapshot.charges,
-      })
+      const nextCharges =
+        mappedCharges.length > 0 ? mappedCharges : snapshot.charges
+      if (
+        runningBalance !== snapshot.balance ||
+        JSON.stringify(nextCharges) !== JSON.stringify(snapshot.charges)
+      ) {
+        publish({
+          balance: runningBalance,
+          charges: nextCharges,
+        })
+      }
     }
   } catch (err) {
     console.warn("syncPointWalletWithSupabase warning:", err)
+  }
+}
+
+let pointsRealtimeChannel: ReturnType<typeof supabase.channel> | null = null
+
+function setupPointsRealtimeSubscription() {
+  if (!isSupabaseConfigured() || typeof window === "undefined") return
+  try {
+    if (pointsRealtimeChannel) {
+      void supabase.removeChannel(pointsRealtimeChannel)
+      pointsRealtimeChannel = null
+    }
+    pointsRealtimeChannel = supabase
+      .channel(`points-realtime-changes-${Date.now()}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "point_transactions" },
+        () => {
+          void syncPointWalletWithSupabase()
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "users" },
+        () => {
+          void syncPointWalletWithSupabase()
+        },
+      )
+      .subscribe()
+  } catch (err) {
+    console.warn("points realtime setup warning:", err)
   }
 }
 
@@ -173,5 +221,15 @@ if (typeof window !== "undefined") {
   })
   if (isSupabaseConfigured()) {
     void syncPointWalletWithSupabase()
+    setupPointsRealtimeSubscription()
+    supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+        setupPointsRealtimeSubscription()
+        void syncPointWalletWithSupabase()
+      }
+    })
+    window.addEventListener("focus", () => {
+      void syncPointWalletWithSupabase()
+    })
   }
 }

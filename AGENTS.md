@@ -39,3 +39,12 @@ This project uses **Tailwind CSS v4** through the `@tailwindcss/vite` plugin con
 - Use double quotes for strings containing apostrophes (`"We're here to help"`), or escape them in single-quoted strings. An unescaped apostrophe in a single-quoted string breaks the build.
 - Ensure JSX tags are closed and braces are balanced.
 - Export components as default exports.
+
+## Mandatory Verification Workflow (파일 기반 필수 검수 워크플로우)
+
+Every code generation, modification, bug fix, or skill-triggered task MUST follow `.agents/rules/verification-workflow.md` and persist its requirement checklist and verification evidence to `.agents/verification-state.md` (never rely on memory alone):
+
+1. **Record before coding**: Break the user request into atomic `[ ]` items and write them to `.agents/verification-state.md`.
+2. **Implement**: Complete every item in the checklist.
+3. **Cross-verify from disk**: Re-read `.agents/verification-state.md`, verify every single item against actual modified files and `npm.cmd run build` (0 errors), and confirm Shingu-gil core invariants (Supabase carpool sync, date filtering, cross-device login) are intact. If even 1 item is missing or failing, fix it and re-verify before replying.
+4. **Update evidence & finish**: Mark all items `[x]` with concrete verification evidence in `.agents/verification-state.md` before reporting completion to the user.
