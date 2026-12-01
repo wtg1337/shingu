@@ -6745,13 +6745,10 @@ function SheetView({
         format: "CODE128",
         lineColor: "#173653",
         background: "#ffffff",
-        width: 1.8,
-        height: 82,
-        displayValue: true,
-        fontSize: 13,
-        fontOptions: "bold",
-        textMargin: 6,
-        margin: 10,
+        width: 2,
+        height: 96,
+        displayValue: false,
+        margin: 8,
       })
     } catch {
       setMileageBarcodeError(

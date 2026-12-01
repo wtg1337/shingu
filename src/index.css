@@ -2428,9 +2428,17 @@ h3 { font-size: 16px; }
 }
 
 /* 모바일 화면 UI/UX 최종 다듬기 (안전 영역, 바코드 SVG 반응형, 가로 넘침 방지) */
+.mileage-barcode-canvas {
+  min-height: 156px;
+  padding: 18px 14px;
+}
+
 .mileage-barcode-canvas svg {
+  width: 100% !important;
   max-width: 100%;
-  height: auto;
+  height: auto !important;
+  min-height: 96px;
+  stroke-width: 0;
   display: block;
   margin: 0 auto;
 }
