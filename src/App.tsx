@@ -99,6 +99,7 @@ import {
   addCarpoolReview,
   applyToCarpool,
   cancelCarpoolApplication,
+  cancelCarpoolRide,
   createCarpoolRide,
   decideCarpoolApplication,
   endCarpoolRide,
@@ -4569,6 +4570,61 @@ function SchedulePage({
     setSelectedDate(nextSelected)
   }
 
+  const [cancellingRideId, setCancellingRideId] = useState<string | null>(null)
+
+  const handleCancelScheduleRide = async (
+    ride: DemoCarpoolRide,
+    application?: DemoCarpoolApplication,
+  ) => {
+    if (cancellingRideId === ride.id) return
+    if (ride.status !== "모집 중") return
+
+    if (role === "driver") {
+      const ok = await showAppConfirm({
+        title: "카풀 일정 취소",
+        message: `${ride.date} ${ride.time} (${ride.start} → ${ride.destination}) 모집 중인 카풀 일정을 취소할까요?\n연결된 탑승 신청과 채팅방도 함께 정리됩니다.`,
+        confirmText: "일정 취소",
+        cancelText: "유지하기",
+        variant: "danger",
+      })
+      if (!ok) return
+      setCancellingRideId(ride.id)
+      try {
+        const cancelled = cancelCarpoolRide(ride.id)
+        if (cancelled) {
+          showAppToast("모집 중인 카풀 일정이 취소되었습니다.", "info")
+        }
+      } finally {
+        setCancellingRideId(null)
+      }
+      return
+    }
+
+    if (
+      application &&
+      (application.status === "승인 대기" || application.status === "승인 완료")
+    ) {
+      const ok = await showAppConfirm({
+        title: "카풀 예약 취소",
+        message: `${ride.date} ${ride.time} (${ride.start} → ${ride.destination}) 카풀 예약을 취소할까요?\n잔여 좌석이 복구되며 승인된 경우 포인트가 자동 환불됩니다.`,
+        confirmText: "예약 취소",
+        cancelText: "유지하기",
+        variant: "danger",
+      })
+      if (!ok) return
+      setCancellingRideId(ride.id)
+      try {
+        cancelCarpoolApplication(application.id)
+        showAppToast(
+          "카풀 예약이 취소되었습니다. 좌석 복구 및 환불이 반영되었습니다.",
+          "info",
+        )
+      } finally {
+        setCancellingRideId(null)
+      }
+    }
+  }
+
   return (
     <div className="page page--plain">
       <div className="page-title">
@@ -4600,19 +4656,41 @@ function SchedulePage({
                 item.rideId === ride.id &&
                 matchesCurrentRider(item.riderId, item.riderName),
             )
+            const canCancel =
+              ride.status === "모집 중" &&
+              (role === "driver" ||
+                (Boolean(application) &&
+                  (application?.status === "승인 대기" ||
+                    application?.status === "승인 완료")))
             return (
               <article key={ride.id}>
-                <span
-                  className={`tag ${
-                    ride.status === "모집 중" ? "open" : "waiting"
-                  }`}
-                >
-                  {ride.status === "완료"
-                    ? role === "driver"
-                      ? "운행 완료"
-                      : "이용 완료"
-                    : (application?.status ?? ride.status)}
-                </span>
+                <div className="schedule-card-head">
+                  <span
+                    className={`tag ${
+                      ride.status === "모집 중" ? "open" : "waiting"
+                    }`}
+                  >
+                    {ride.status === "완료"
+                      ? role === "driver"
+                        ? "운행 완료"
+                        : "이용 완료"
+                      : (application?.status ?? ride.status)}
+                  </span>
+                  {canCancel && (
+                    <button
+                      type="button"
+                      className="schedule-cancel-btn"
+                      disabled={cancellingRideId === ride.id}
+                      onClick={() => void handleCancelScheduleRide(ride, application)}
+                    >
+                      {cancellingRideId === ride.id
+                        ? "취소 중..."
+                        : role === "driver"
+                          ? "일정 취소"
+                          : "예약 취소"}
+                    </button>
+                  )}
+                </div>
                 <strong>
                   {ride.start} → {ride.destination}
                 </strong>
@@ -4682,6 +4760,12 @@ function SchedulePage({
                   item.rideId === ride.id &&
                   matchesCurrentRider(item.riderId, item.riderName),
               )
+              const canCancel =
+                ride.status === "모집 중" &&
+                (role === "driver" ||
+                  (Boolean(application) &&
+                    (application?.status === "승인 대기" ||
+                      application?.status === "승인 완료")))
               return (
                 <article
                   className={ride.status !== "모집 중" ? "muted-event" : ""}
@@ -4689,17 +4773,35 @@ function SchedulePage({
                 >
                   <time>{ride.time}</time>
                   <div className="event">
-                    <span
-                      className={`tag ${
-                        ride.status === "모집 중" ? "open" : "waiting"
-                      }`}
-                    >
-                      {ride.status === "완료"
-                        ? role === "driver"
-                          ? "운행 완료"
-                          : "이용 완료"
-                        : (application?.status ?? ride.status)}
-                    </span>
+                    <div className="schedule-card-head">
+                      <span
+                        className={`tag ${
+                          ride.status === "모집 중" ? "open" : "waiting"
+                        }`}
+                      >
+                        {ride.status === "완료"
+                          ? role === "driver"
+                            ? "운행 완료"
+                            : "이용 완료"
+                          : (application?.status ?? ride.status)}
+                      </span>
+                      {canCancel && (
+                        <button
+                          type="button"
+                          className="schedule-cancel-btn"
+                          disabled={cancellingRideId === ride.id}
+                          onClick={() =>
+                            void handleCancelScheduleRide(ride, application)
+                          }
+                        >
+                          {cancellingRideId === ride.id
+                            ? "취소 중..."
+                            : role === "driver"
+                              ? "일정 취소"
+                              : "예약 취소"}
+                        </button>
+                      )}
+                    </div>
                     <h3>
                       {ride.start} → {ride.destination}
                     </h3>

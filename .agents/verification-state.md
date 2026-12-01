@@ -6,23 +6,27 @@
 ---
 
 ## 현재 작업 (Current Task)
-- **요청 시각**: 2026-12-01 12:09
-- **완료 시각**: 2026-12-01 12:12
-- **작업명**: 운전자 홈에서 따로 노는 `최근 등록한 카풀` 흰색 카드 제거 및 `오늘의 운행` 네이비 카드로 기능 통합
+- **요청 시각**: 2026-12-01 13:41
+- **완료 시각**: 2026-12-01 13:45
+- **작업명**: 일정 탭에서 모집 중인 카풀 일정 취소 기능 추가 (운전자 모집 취소 · 탑승자 예약 취소)
 - **상태**: COMPLETED
 
 ### 요구사항 체크리스트
-- [x] `src/App.tsx` (`DriverHome`): 상단 흰색 `운행 관리 / 최근 등록한 카풀` 카드(`integrated-flow-card`) 완전 제거 완료 (`App.tsx:4054-4073`)
-- [x] `src/App.tsx` (`DriverHome`): `오늘의 운행` 네이비 카드의 메인 버튼을 실제 `newestRide` 상태(`모집 중` → 운행 종료하기, `정산 대기` → 채팅방에 정산 요청하기, `완료`/없음 → 새 카풀 운행 등록하기)와 직결 완료 (`App.tsx:4144-4169`)
-- [x] `src/App.tsx` (`DriverHome`): 들어온 탑승 신청(`pendingApplication`)이 있을 때만 하단에 `들어온 탑승 신청` 수락/거절 카드가 표시되도록 유지 완료 (`App.tsx:4212-4292`)
+- [x] `src/services/supabaseService.ts` (`supabaseDeleteRide`): `carpools` 삭제 전 하위 `messages`, `carpool_requests`를 먼저 정리해 외래키 제약 오류 없이 DB 삭제 완료 (`supabaseService.ts:785-798`)
+- [x] `src/services/demoCarpoolFlow.ts`: `cancelCarpoolRide(rideId)` 구현 — `모집 중` 상태 검증, 로컬 목록·신청 정리, 연결된 채팅방 실시간 삭제(`deleteChatRoomsByRideId`), Supabase `carpools` 삭제 연동 완료 (`demoCarpoolFlow.ts:544-570`)
+- [x] `src/App.tsx` (`Schedule`): 상단 카풀 요약 카드(`flow-schedule-overview`) 및 일별 타임라인 카드(`selectedFlowRides`) 모두에 `모집 중` 카풀 취소 버튼 추가 (운전자: `일정 취소`, 탑승자: `예약 취소`), 확인 모달(`showAppConfirm`)·중복 클릭 방지(`cancellingRideId`)·완료 토스트 연동 완료 (`App.tsx:4573-4810`)
+- [x] `src/index.css`: `.schedule-card-head`·`.schedule-cancel-btn` 스타일 추가 완료 (`index.css:2487-2517`)
 
 ### 신구길 핵심 회귀 방지 체크
-- [x] `npx.cmd tsc --noEmit` 에러 0건(`TSC_ZERO_ERRORS`) 및 `npm.cmd run build` 에러 0건(`vite build` 2.66s, `dist/assets/index-D4FZ8N3q.js`) 확인
-- [x] 기존 카풀 등록/조회·날짜 필터링·채팅 정산·모바일/PC 로그인 로직 무손상 확인
+- [x] 운전자 카풀 등록 → Supabase `carpools` 즉시 저장 및 `users` 행 보장 유지 (`supabaseCreateRide`·`createCarpoolRide` 무손상 확인)
+- [x] 탑승자 날짜(`bookingDate`) 필터링 및 타 계정 실시간 조회 유지 (`getVisibleMatchRides` 무손상 확인)
+- [x] 모바일·PC 동일 아이디(`student_id` → 이메일) 로그인 유지 (`supabaseResolveLoginEmails` 무손상 확인)
+- [x] `npx.cmd tsc --noEmit` 에러 0건(`TSC_ZERO_ERRORS`) 및 `npm.cmd run build` 에러 0건(`vite build` 1.35s, `dist/assets/index-BNp--6Bu.js`) 확인
 
 ---
 
 ## 완료 이력 (Completed History)
+- `2026-12-01 13:45` — 일정 탭 모집 중 카풀 일정 취소(운전자 모집 취소·탑승자 예약 취소) 기능 구현 및 DB/채팅방 연동 정리 (8/8 항목 검증 통과)
 - `2026-12-01 12:12` — 운전자 홈 `최근 등록한 카풀` 흰색 카드 제거 및 `오늘의 운행` 네이비 카드 통합 (5/5 항목 검증 통과)
 - `2026-12-01 09:48` — 탑승자 회원가입 시 `Database error saving new user` 수정 (`user_metadata.role` `'passenger'` 통일 및 로그인/세션 매핑 동기화, 4/4 항목 검증 통과)
 - `2026-12-01 09:43` — 마일리지 바코드(JsBarcode) 크기 축소 버그(`svg { width: 20px }`) 해결 및 박스 풀사이즈 최적화 (4/4 항목 검증 통과)

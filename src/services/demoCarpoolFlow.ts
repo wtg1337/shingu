@@ -10,6 +10,7 @@ import {
 import {
   supabaseGetRides,
   supabaseCreateRide,
+  supabaseDeleteRide,
   supabaseUpdateRideStatus,
   supabaseGetApplications,
   supabaseCreateApplication,
@@ -538,6 +539,33 @@ export function cancelCarpoolApplication(applicationId: string) {
   if (isSupabaseConfigured()) {
     supabaseUpdateApplicationStatus(applicationId, "취소 완료").catch(console.warn)
   }
+}
+
+export function cancelCarpoolRide(rideId: string): boolean {
+  const ride = snapshot.rides.find((item) => item.id === rideId)
+  if (!ride || ride.status !== "모집 중") return false
+
+  save({
+    ...snapshot,
+    rides: snapshot.rides.filter((item) => item.id !== rideId),
+    applications: snapshot.applications.filter((item) => item.rideId !== rideId),
+  })
+
+  deleteChatRoomsByRideId(rideId)
+
+  if (isSupabaseConfigured()) {
+    supabaseDeleteRide(rideId)
+      .then((ok) => {
+        if (!ok) {
+          showAppToast(
+            "서버에서 카풀 일정 삭제 중 오류가 발생했습니다. 새로고침 후 다시 확인해 주세요.",
+            "danger",
+          )
+        }
+      })
+      .catch(console.warn)
+  }
+  return true
 }
 
 export function requestSettlementInChat(rideId: string) {

@@ -785,6 +785,9 @@ export async function supabaseUpdateRideStatus(
 export async function supabaseDeleteRide(rideId: string) {
   if (!isSupabaseConfigured() || !isValidUuid(rideId)) return false
   try {
+    // 외래키 제약 오류 방지를 위해 연결된 메시지·탑승 신청을 먼저 정리
+    await supabase.from("messages").delete().eq("carpool_id", rideId)
+    await supabase.from("carpool_requests").delete().eq("carpool_id", rideId)
     const { error } = await supabase.from("carpools").delete().eq("id", rideId)
     if (error) throw error
     return true
