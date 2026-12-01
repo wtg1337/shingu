@@ -192,7 +192,7 @@ export async function supabaseSignUp(
         student_id: studentId,
         phone: metadata.phone || "",
         gender: metadata.gender || "선택 안 함",
-        role: metadata.role,
+        role: toDbRole(metadata.role),
         isDriverVerified: Boolean(metadata.isDriverVerified),
         licenseFileName: metadata.licenseFileName || "",
         vehicleName: metadata.vehicleName || "",

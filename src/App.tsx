@@ -2067,9 +2067,11 @@ function Auth({
           const dbProfile = user?.id ? await supabaseGetProfile(user.id) : null
           const resolvedRole: Role =
             dbProfile?.role ||
-            (meta?.role === "driver" || meta?.role === "rider"
-              ? meta.role
-              : matchedLocal?.role || targetRole)
+            (meta?.role === "driver"
+              ? "driver"
+              : meta?.role === "passenger" || meta?.role === "rider"
+                ? "rider"
+                : matchedLocal?.role || targetRole)
           const loggedInProfile: AccountData = {
             name:
               dbProfile?.name ||
@@ -11951,7 +11953,12 @@ export default function App() {
         email: email || "",
         phone: meta?.phone || "",
         gender: meta?.gender || "선택 안 함",
-        role: meta?.role || role,
+        role:
+          meta?.role === "driver"
+            ? "driver"
+            : meta?.role === "passenger" || meta?.role === "rider"
+              ? "rider"
+              : role,
         isDriverVerified: Boolean(meta?.isDriverVerified),
         licenseFileName: meta?.licenseFileName,
         vehicleName: meta?.vehicleName,

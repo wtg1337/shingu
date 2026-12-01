@@ -6,22 +6,23 @@
 ---
 
 ## 현재 작업 (Current Task)
-- **요청 시각**: 2026-12-01 09:41
-- **완료 시각**: 2026-12-01 09:43
-- **작업명**: 마일리지 바코드(JsBarcode) 크기를 흰색 카드 박스 크기에 맞춰 꽉 차고 선명하게 수정
+- **요청 시각**: 2026-12-01 09:46
+- **완료 시각**: 2026-12-01 09:48
+- **작업명**: 탑승자 회원가입 시 `Database error saving new user` 수정 (`user_metadata.role` DB 값 `'passenger'` 통일)
 - **상태**: COMPLETED
 
 ### 요구사항 체크리스트
-- [x] `src/index.css`: `.mileage-barcode-canvas svg`에 `width: 100% !important; height: auto !important; min-height: 96px; stroke-width: 0;` 적용해 전역 `svg { width: 20px }` 축소 덮어쓰기 해제 (`index.css:2430-2445`)
-- [x] `src/App.tsx`: `JsBarcode` 옵션을 `width: 2`, `height: 96`, `displayValue: false`, `margin: 8`로 최적화해 박스 비율에 꽉 차고 코드 중복 없이 렌더링되도록 수정 (`App.tsx:6744-6753`)
+- [x] `src/services/supabaseService.ts`: `supabaseSignUp`의 `options.data.role`을 `toDbRole(metadata.role)`(`"driver" | "passenger"`)로 전송해 DB `users.role` CHECK 제약 위반 방지 (`supabaseService.ts:195`)
+- [x] `src/App.tsx` (`handleLogin` 2068행, 세션 복구 11956행): `meta?.role === "passenger"`를 앱 내부 역할 `"rider"`로 안전하게 매핑하도록 동기화 완료
 
 ### 신구길 핵심 회귀 방지 체크
-- [x] `npx.cmd tsc --noEmit` 에러 0건(`TSC_ZERO_ERRORS`) 및 `npm.cmd run build` 에러 0건(`vite build` 1.11s, `dist/assets/index-CUxgqN0E.js`) 확인
-- [x] 기존 카풀/로그인/채팅/정산 로직 무변경 확인
+- [x] `npx.cmd tsc --noEmit` 에러 0건(`TSC_ZERO_ERRORS`) 및 `npm.cmd run build` 에러 0건(`vite build` 1.15s, `dist/assets/index-aiPJYoi_.js`) 확인
+- [x] 기존 카풀 등록/조회·날짜 필터링·모바일/PC 로그인 로직 무손상 확인
 
 ---
 
 ## 완료 이력 (Completed History)
+- `2026-12-01 09:48` — 탑승자 회원가입 시 `Database error saving new user` 수정 (`user_metadata.role` `'passenger'` 통일 및 로그인/세션 매핑 동기화, 4/4 항목 검증 통과)
 - `2026-12-01 09:43` — 마일리지 바코드(JsBarcode) 크기 축소 버그(`svg { width: 20px }`) 해결 및 박스 풀사이즈 최적화 (4/4 항목 검증 통과)
 - `2026-12-01 09:31` — 전체 참조 무결성 감사(Full Integrity Audit) 12개 항목 일괄 수정 완료 (`tsc --noEmit` 0 errors, `npm run build` 0 errors, 16/16 항목 검증 통과)
 - `2026-12-01 09:22` — Context-Aware Code Modification Guard 상시 규칙 등록 완료 (4/4 항목 검증 통과)
