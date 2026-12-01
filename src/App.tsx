@@ -4055,187 +4055,15 @@ function DriverHome({
           <ShieldCheck /> 면허증 인증
         </span>
       </section>
-      {newestRide ? (
-        <section className="section integrated-flow-card">
-          <div className="section-heading">
-            <div>
-              <span className="eyebrow">운행 관리</span>
-              <h2>최근 등록한 카풀</h2>
-            </div>
-            <span
-              className={`tag ${
-                newestRide.status === "모집 중" ? "open" : "waiting"
-              }`}
-            >
-              {newestRide.status}
-            </span>
-          </div>
-          <h3>
-            {newestRide.start} → {newestRide.destination}
-          </h3>
-          <p>
-            {newestRide.date} · {newestRide.time} ·{" "}
-            {newestRide.price.toLocaleString()} P
-          </p>
-          <div className="eta-inline-card">
-            <Clock3 />
-            <span>
-              <small>등록 일정 기준 도착 예정</small>
-              <strong>{formatEtaTime(newestRide.estimatedArrival)}</strong>
-            </span>
-            <b>
-              {getRouteMetricsSync(
-                newestRide.start,
-                newestRide.destination,
-              ).distanceKm.toFixed(1)}
-              km · 약 {newestRide.estimatedDuration}분
-            </b>
-          </div>
-          <p>
-            승인{" "}
-            {
-              newestRideApplications.filter(
-                (item) => item.status === "승인 완료",
-              ).length
-            }
-            명{" · "}잔여 {getRemainingSeats(carpoolFlow, newestRide.id)}석
-          </p>
-          {newestRide.status === "모집 중" && (
-            <Button
-              variant="soft"
-              onClick={() => {
-                setEndRideId(newestRide.id)
-                setShowEndConfirm(true)
-              }}
-            >
-              운행 종료
-            </Button>
-          )}
-          {newestRide.status === "정산 대기" && (
-            <>
-              <div className="demo-banner">
-                <CircleHelp />
-                <p>
-                  <strong>정산 대기</strong>
-                  운행이 종료되었습니다. 채팅방에서 탑승자에게 정산을 요청해
-                  주세요.
-                </p>
-              </div>
-              <Button
-                onClick={() => {
-                  requestSettlementInChat(newestRide.id)
-                  showAppToast(
-                    "채팅방에 정산 요청을 보냈습니다. 탑승자가 바로 정산할 수 있어요.",
-                    "success",
-                  )
-                  onOpenChat(newestRide.id)
-                }}
-              >
-                채팅방에 정산 요청하기
-              </Button>
-            </>
-          )}
-          {pendingApplication && (
-            <article className="integrated-request">
-              <div
-                className="avatar green clickable-profile-trigger"
-                role="button"
-                tabIndex={0}
-                aria-label={`${pendingApplication.riderName} 탑승자 프로필 상세 보기`}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  onViewUserProfile({
-                    id: pendingApplication.riderId,
-                    name: pendingApplication.riderName,
-                    role: "rider",
-                  })
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    onViewUserProfile({
-                      id: pendingApplication.riderId,
-                      name: pendingApplication.riderName,
-                      role: "rider",
-                    })
-                  }
-                }}
-              >
-                {pendingApplication.riderName.slice(0, 1)}
-              </div>
-              <div
-                className="clickable-profile-trigger"
-                role="button"
-                tabIndex={0}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  onViewUserProfile({
-                    id: pendingApplication.riderId,
-                    name: pendingApplication.riderName,
-                    role: "rider",
-                  })
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    onViewUserProfile({
-                      id: pendingApplication.riderId,
-                      name: pendingApplication.riderName,
-                      role: "rider",
-                    })
-                  }
-                }}
-              >
-                <strong>{pendingApplication.riderName} 탑승 신청</strong>
-                <small>
-                  {new Date(pendingApplication.createdAt).toLocaleString(
-                    "ko-KR",
-                  )}
-                </small>
-              </div>
-              <div className="request-actions">
-                <Button
-                  variant="ghost"
-                  onClick={() =>
-                    decideCarpoolApplication(pendingApplication.id, "reject")
-                  }
-                >
-                  거절
-                </Button>
-                <Button
-                  onClick={() =>
-                    setDecisionApplicationId(pendingApplication.id)
-                  }
-                >
-                  승인
-                </Button>
-              </div>
-            </article>
-          )}
-        </section>
-      ) : (
-        <section className="section integrated-flow-card">
-          <div className="recommendation-empty">
-            <CarFront />
-            <strong>등록된 카풀이 없습니다</strong>
-            <p>직접 운행 일정을 등록하고 함께 이동할 탑승자를 모집해 보세요.</p>
-            <Button onClick={() => open("create")}>
-              <Plus /> 카풀 운행 등록하기
-            </Button>
-          </div>
-        </section>
-      )}
       <section className="driver-summary">
         <div className="section-heading light">
           <span>오늘의 운행</span>
           <span
             className={`tag ${
               newestRide
-                ? tripFlow.status === "결제 대기"
-                  ? "waiting"
-                  : "open"
+                ? newestRide.status === "모집 중"
+                  ? "open"
+                  : "waiting"
                 : "waiting"
             }`}
           >
@@ -4313,36 +4141,33 @@ function DriverHome({
               : "예정된 운행 없음"}
           </span>
         </div>
-        <Button
-          disabled={
-            tripFlow.status === "결제 대기" || tripFlow.status === "결제 완료"
-          }
-          onClick={() => {
-            if (tripFlow.status === "운행 중") {
+        {newestRide?.status === "모집 중" ? (
+          <Button
+            onClick={() => {
+              setEndRideId(newestRide.id)
               setShowEndConfirm(true)
-              return
-            }
-            onStartTrip()
-          }}
-        >
-          {tripFlow.status === "운행 중" ? (
-            <>
-              <Check /> 운행 종료하기
-            </>
-          ) : tripFlow.status === "결제 대기" ? (
-            <>
-              <Clock3 /> 탑승자 결제 대기
-            </>
-          ) : tripFlow.status === "결제 완료" ? (
-            <>
-              <Check /> 결제 완료
-            </>
-          ) : (
-            <>
-              <Navigation /> 운행 시작하기
-            </>
-          )}
-        </Button>
+            }}
+          >
+            <Check /> 운행 종료하기
+          </Button>
+        ) : newestRide?.status === "정산 대기" ? (
+          <Button
+            onClick={() => {
+              requestSettlementInChat(newestRide.id)
+              showAppToast(
+                "채팅방에 정산 요청을 보냈습니다. 탑승자가 바로 정산할 수 있어요.",
+                "success",
+              )
+              onOpenChat(newestRide.id)
+            }}
+          >
+            <WalletCards /> 채팅방에 정산 요청하기
+          </Button>
+        ) : (
+          <Button onClick={() => open("create")}>
+            <Plus /> 새 카풀 운행 등록하기
+          </Button>
+        )}
         {(tripFlow.status === "결제 대기" ||
           tripFlow.status === "결제 완료") && (
           <div className="driver-payment-status">
@@ -4384,6 +4209,88 @@ function DriverHome({
           </div>
         )}
       </section>
+      {pendingApplication && (
+        <section className="section">
+          <div className="section-heading">
+            <h2>들어온 탑승 신청</h2>
+          </div>
+          <article className="integrated-request">
+            <div
+              className="avatar green clickable-profile-trigger"
+              role="button"
+              tabIndex={0}
+              aria-label={`${pendingApplication.riderName} 탑승자 프로필 상세 보기`}
+              onClick={(event) => {
+                event.stopPropagation()
+                onViewUserProfile({
+                  id: pendingApplication.riderId,
+                  name: pendingApplication.riderName,
+                  role: "rider",
+                })
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  onViewUserProfile({
+                    id: pendingApplication.riderId,
+                    name: pendingApplication.riderName,
+                    role: "rider",
+                  })
+                }
+              }}
+            >
+              {pendingApplication.riderName.slice(0, 1)}
+            </div>
+            <div
+              className="clickable-profile-trigger"
+              role="button"
+              tabIndex={0}
+              onClick={(event) => {
+                event.stopPropagation()
+                onViewUserProfile({
+                  id: pendingApplication.riderId,
+                  name: pendingApplication.riderName,
+                  role: "rider",
+                })
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  onViewUserProfile({
+                    id: pendingApplication.riderId,
+                    name: pendingApplication.riderName,
+                    role: "rider",
+                  })
+                }
+              }}
+            >
+              <strong>{pendingApplication.riderName} 탑승 신청</strong>
+              <small>
+                {new Date(pendingApplication.createdAt).toLocaleString("ko-KR")}
+              </small>
+            </div>
+            <div className="request-actions">
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  decideCarpoolApplication(pendingApplication.id, "reject")
+                }
+              >
+                거절
+              </Button>
+              <Button
+                onClick={() =>
+                  setDecisionApplicationId(pendingApplication.id)
+                }
+              >
+                승인
+              </Button>
+            </div>
+          </article>
+        </section>
+      )}
       {showEndConfirm && (
         <div className="dialog-backdrop flow-dialog-backdrop">
           <section className="app-dialog">
