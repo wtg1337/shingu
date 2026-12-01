@@ -2387,7 +2387,7 @@ function Auth({
           } else if (rawMsg) {
             friendlyMsg = `회원가입 오류: ${rawMsg}`
           }
-          setSignupError(friendlyMsg)
+          setAuthError(friendlyMsg)
           showAppToast({ message: friendlyMsg, variant: "danger" })
           return
         }
