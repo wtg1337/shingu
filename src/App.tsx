@@ -61,6 +61,7 @@ import {
   getBlockedUsers,
   getSafetyReports,
   submitSafetyReport,
+  subscribeSafety,
   unblockDemoUser,
 } from "./services/demoSafety"
 import {
@@ -108,7 +109,6 @@ import {
   settleCarpoolRide,
   subscribeCarpoolFlow,
   syncCarpoolWithSupabase,
-  updateCarpoolRidesTimeAndDate,
   type DemoCarpoolRide,
   type DemoCarpoolApplication,
   type DemoCarpoolEvent,
@@ -860,10 +860,17 @@ function resolvePublicUserProfile(
       (target.id && item?.driverId === target.id),
   )
   const flowCompletedAppsForRider = (carpoolFlow?.applications || []).filter(
-    (app) =>
-      (app.riderName?.trim() === cleanName ||
-        (target.id && app.riderId === target.id)) &&
-      app.status === "완료",
+    (app) => {
+      const matchedRide = (carpoolFlow?.rides || []).find(
+        (r) => r.id === app.rideId,
+      )
+      return (
+        (app.riderName?.trim() === cleanName ||
+          (target.id && app.riderId === target.id)) &&
+        (Boolean(app.settled) ||
+          (app.status === "승인 완료" && matchedRide?.status === "완료"))
+      )
+    },
   )
   const flowReviewsForDriver: DemoReview[] =
     resolvedRole === "driver" && carpoolFlow?.reviews
@@ -2146,7 +2153,7 @@ function Auth({
         id: trimmedLoginId,
         loginId: trimmedLoginId,
         name: trimmedLoginId,
-        email,
+        email: primaryEmail,
       })
     } catch (err) {
       const msg = err instanceof Error ? err.message : "로그인에 실패했습니다."
@@ -5745,6 +5752,15 @@ function ChatPage({
                 </Button>
                 <Button
                   onClick={() => {
+                    const currentBalance = getDemoPointWallet().balance
+                    if (currentBalance < selectedFlowRide.price) {
+                      setSettlementConfirmOpen(false)
+                      showAppToast(
+                        `보유 포인트가 부족합니다 (보유 ${currentBalance.toLocaleString()} P / 필요 ${selectedFlowRide.price.toLocaleString()} P). 마이페이지에서 충전 후 정산해 주세요.`,
+                        "danger",
+                      )
+                      return
+                    }
                     const result = settleCarpoolRide(selectedFlowRide.id, {
                       id: currentUserId,
                       name: account?.name,
@@ -6599,6 +6615,12 @@ function SheetView({
   const [reports, setReports] = useState<SafetyReport[]>(getSafetyReports)
   const [blockedUsers, setBlockedUsers] =
     useState<BlockedUser[]>(getBlockedUsers)
+  useEffect(() => {
+    return subscribeSafety(() => {
+      setReports(getSafetyReports())
+      setBlockedUsers(getBlockedUsers())
+    })
+  }, [])
   const [reportTargetId, setReportTargetId] = useState("")
   const [reportReason, setReportReason] = useState("")
   const [reportDetails, setReportDetails] = useState("")
@@ -6992,8 +7014,8 @@ function SheetView({
     if (applicationFilter === "탑승 확정")
       return app.status === "승인 완료" && ride.status !== "완료"
     if (applicationFilter === "탑승 완료") return ride.status === "완료"
-    if (applicationFilter === "거절") return app.status === "거절"
-    if (applicationFilter === "취소") return app.status === "취소"
+    if (applicationFilter === "거절") return app.status === "거절 완료"
+    if (applicationFilter === "취소") return app.status === "취소 완료"
     return true
   })
   const latestApplication = myApplicationsList[0]

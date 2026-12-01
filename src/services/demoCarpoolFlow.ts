@@ -554,15 +554,15 @@ export function requestSettlementInChat(rideId: string) {
   const settlementText = `[정산 요청] ${ride.start} → ${ride.destination} 운행이 종료되었습니다. 아래 버튼을 눌러 ${ride.price.toLocaleString()} P 정산을 진행해 주세요.`
 
   targetApps.forEach((app) => {
-    const { room } = getOrCreateCarpoolChatRoom({
+    const chatRes = getOrCreateCarpoolChatRoom({
       currentUser: {
         id: ride.driverId,
         name: ride.driverName,
         role: "driver",
         carInfo: ride.vehicle,
-        licenseVerified: true,
+        isDriverVerified: true,
       },
-      counterpart: {
+      targetUser: {
         id: app.riderId,
         name: app.riderName,
         role: "rider",
@@ -576,13 +576,15 @@ export function requestSettlementInChat(rideId: string) {
         waypoints: ride.waypoints,
       },
     })
-    sendRealtimeChatMessage({
-      roomId: room.id,
-      senderId: ride.driverId,
-      senderName: ride.driverName,
-      text: settlementText,
-      messageType: "settlement",
-    })
+    if (chatRes.ok && chatRes.room) {
+      sendRealtimeChatMessage({
+        roomId: chatRes.room.id,
+        senderId: ride.driverId,
+        senderName: ride.driverName,
+        text: settlementText,
+        messageType: "settlement",
+      })
+    }
   })
 }
 
@@ -684,9 +686,11 @@ export function settleCarpoolRide(
   if (isSupabaseConfigured()) {
     void supabaseMarkPassengerSettled(rideId, resolvedPayerId).catch(console.warn)
     supabaseRecordCarpoolSettlement({
+      passengerId: resolvedPayerId,
       driverId: ride.driverId,
       carpoolId: ride.id,
       amount: ride.price,
+      skipChatMessage: allSettled,
     })
       .then(() => {
         void syncPointWalletWithSupabase()
@@ -705,13 +709,13 @@ export function settleCarpoolRide(
     deleteChatRoomsByRideId(rideId)
   } else {
     // 일부 탑승자만 정산 완료한 경우 채팅방에 진행률 안내 메시지 전송
-    const { room } = getOrCreateCarpoolChatRoom({
+    const chatRes = getOrCreateCarpoolChatRoom({
       currentUser: {
         id: resolvedPayerId,
         name: resolvedPayerName,
         role: "rider",
       },
-      counterpart: {
+      targetUser: {
         id: ride.driverId,
         name: ride.driverName,
         role: "driver",
@@ -727,13 +731,15 @@ export function settleCarpoolRide(
         waypoints: ride.waypoints,
       },
     })
-    sendRealtimeChatMessage({
-      roomId: room.id,
-      senderId: resolvedPayerId,
-      senderName: resolvedPayerName,
-      text: `[정산 진행] ${resolvedPayerName}님이 ${ride.price.toLocaleString()} P 정산을 완료했습니다. (${settledCount}/${totalCount}명 완료)`,
-      messageType: "settlement",
-    })
+    if (chatRes.ok && chatRes.room) {
+      sendRealtimeChatMessage({
+        roomId: chatRes.room.id,
+        senderId: resolvedPayerId,
+        senderName: resolvedPayerName,
+        text: `[정산 진행] ${resolvedPayerName}님이 ${ride.price.toLocaleString()} P 정산을 완료했습니다. (${settledCount}/${totalCount}명 완료)`,
+        messageType: "settlement",
+      })
+    }
   }
 
   return { allSettled, settledCount, totalCount }

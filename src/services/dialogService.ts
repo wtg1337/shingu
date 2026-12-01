@@ -67,10 +67,11 @@ function notifyToastListeners() {
  */
 export function showAppToast(
   messageOrOptions: string | ToastOptions,
+  variant?: ToastOptions["variant"],
 ): void {
   const options: ToastOptions =
     typeof messageOrOptions === "string"
-      ? { message: messageOrOptions }
+      ? { message: messageOrOptions, variant }
       : messageOrOptions
 
   if (toastTimer) {

@@ -23,6 +23,7 @@ export type AccountData = {
   email: string
   phone: string
   gender: string
+  role?: Role
   isDriverVerified?: boolean
   licenseFileName?: string
   vehicleName?: string
@@ -166,6 +167,7 @@ export type DemoTripFlow = {
   driverId: string
   approvedPassengerIds: string[]
   driverName: string
+  passengerName?: string
   vehicle: string
   start: string
   destination: string

@@ -1179,6 +1179,7 @@ export async function supabaseRecordCarpoolSettlement(params: {
   driverId?: string
   carpoolId?: string
   amount: number
+  skipChatMessage?: boolean
 }) {
   if (!isSupabaseConfigured()) return false
   try {
@@ -1209,7 +1210,11 @@ export async function supabaseRecordCarpoolSettlement(params: {
       })
     }
 
-    if (validCarpoolId && isValidUuid(params.driverId)) {
+    if (
+      !params.skipChatMessage &&
+      validCarpoolId &&
+      isValidUuid(params.driverId)
+    ) {
       await supabase.from("messages").insert({
         carpool_id: validCarpoolId,
         sender_id: params.driverId,

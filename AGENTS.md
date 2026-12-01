@@ -48,3 +48,12 @@ Every code generation, modification, bug fix, or skill-triggered task MUST follo
 2. **Implement**: Complete every item in the checklist.
 3. **Cross-verify from disk**: Re-read `.agents/verification-state.md`, verify every single item against actual modified files and `npm.cmd run build` (0 errors), and confirm Shingu-gil core invariants (Supabase carpool sync, date filtering, cross-device login) are intact. If even 1 item is missing or failing, fix it and re-verify before replying.
 4. **Update evidence & finish**: Mark all items `[x]` with concrete verification evidence in `.agents/verification-state.md` before reporting completion to the user.
+
+## Context-Aware Code Modification Guard (다중 파일 무결성 규칙)
+
+Every code modification, refactoring, or feature implementation MUST also follow `.agents/rules/modification-guard.md`:
+
+1. **Impact Analysis First**: Identify all dependent files, imports, types, API endpoints, and DB schemas before editing.
+2. **Zero-Omission Principle**: Update all call sites, UI components, types, and utilities synchronously when any signature, state, or schema changes.
+3. **Post-Change Verification Protocol**: End every code-modification response with a `[Modification Impact Check]` block (`Modified Files`, `Checked Dependencies`, `Omission Risk Check`).
+4. **Proactive Clarification**: Stop and ask if scope is ambiguous or affects unrevealed files.
