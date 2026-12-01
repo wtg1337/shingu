@@ -6,26 +6,24 @@
 ---
 
 ## 현재 작업 (Current Task)
-- **요청 시각**: 2026-12-01 13:41
-- **완료 시각**: 2026-12-01 13:45
-- **작업명**: 일정 탭에서 모집 중인 카풀 일정 취소 기능 추가 (운전자 모집 취소 · 탑승자 예약 취소)
+- **요청 시각**: 2026-12-01 13:56
+- **완료 시각**: 2026-12-01 13:58
+- **작업명**: 동승자 0명 운행 종료 시 `정산 대기` 고착 오류 수정 및 운전자 홈 버튼 초기화 정합성 보강
 - **상태**: COMPLETED
 
 ### 요구사항 체크리스트
-- [x] `src/services/supabaseService.ts` (`supabaseDeleteRide`): `carpools` 삭제 전 하위 `messages`, `carpool_requests`를 먼저 정리해 외래키 제약 오류 없이 DB 삭제 완료 (`supabaseService.ts:785-798`)
-- [x] `src/services/demoCarpoolFlow.ts`: `cancelCarpoolRide(rideId)` 구현 — `모집 중` 상태 검증, 로컬 목록·신청 정리, 연결된 채팅방 실시간 삭제(`deleteChatRoomsByRideId`), Supabase `carpools` 삭제 연동 완료 (`demoCarpoolFlow.ts:544-570`)
-- [x] `src/App.tsx` (`Schedule`): 상단 카풀 요약 카드(`flow-schedule-overview`) 및 일별 타임라인 카드(`selectedFlowRides`) 모두에 `모집 중` 카풀 취소 버튼 추가 (운전자: `일정 취소`, 탑승자: `예약 취소`), 확인 모달(`showAppConfirm`)·중복 클릭 방지(`cancellingRideId`)·완료 토스트 연동 완료 (`App.tsx:4573-4810`)
-- [x] `src/index.css`: `.schedule-card-head`·`.schedule-cancel-btn` 스타일 추가 완료 (`index.css:2487-2517`)
+- [x] `src/services/demoCarpoolFlow.ts`: `endCarpoolRide(rideId)`에서 승인된 동승자가 0명일 때 `정산 대기` 대신 즉시 `완료`(`settlementStatus: "정산 완료"`, DB `completed`) 처리 및 안내 토스트 표시 완료 (`demoCarpoolFlow.ts:648-660`)
+- [x] `src/services/demoCarpoolFlow.ts`: 이미 `정산 대기`에 갇힌 동승자 0명 카풀을 즉시 완료로 풀 수 있는 `completeEmptySettlementRide(rideId)` 구현 완료 (`demoCarpoolFlow.ts:619-646`)
+- [x] `src/App.tsx` (`DriverHome`): `newestRide.status === "정산 대기"`이면서 `approvedPassengerCount === 0`일 때 `운행 완료 처리 (동승자 없음)` 버튼 표시 및 클릭 시 즉시 `완료` 처리 → `새 카풀 운행 등록하기`로 초기화 완료 (`App.tsx:4154-4165`)
 
 ### 신구길 핵심 회귀 방지 체크
-- [x] 운전자 카풀 등록 → Supabase `carpools` 즉시 저장 및 `users` 행 보장 유지 (`supabaseCreateRide`·`createCarpoolRide` 무손상 확인)
-- [x] 탑승자 날짜(`bookingDate`) 필터링 및 타 계정 실시간 조회 유지 (`getVisibleMatchRides` 무손상 확인)
-- [x] 모바일·PC 동일 아이디(`student_id` → 이메일) 로그인 유지 (`supabaseResolveLoginEmails` 무손상 확인)
-- [x] `npx.cmd tsc --noEmit` 에러 0건(`TSC_ZERO_ERRORS`) 및 `npm.cmd run build` 에러 0건(`vite build` 1.35s, `dist/assets/index-BNp--6Bu.js`) 확인
+- [x] 동승자 1명 이상 운행 종료 → 채팅방 정산 요청 → 전원 정산 완료 시 채팅방 자동 삭제 및 `새 카풀 운행 등록하기` 전환 유지
+- [x] `npx.cmd tsc --noEmit` 에러 0건(`TSC_ZERO_ERRORS`) 및 `npm.cmd run build` 에러 0건(`vite build` 1.13s, `dist/assets/index-DerStVUy.js`) 확인
 
 ---
 
 ## 완료 이력 (Completed History)
+- `2026-12-01 13:58` — 동승자 0명 운행 종료 시 `정산 대기` 고착 오류 수정 및 즉시 완료 처리 버튼 추가 (5/5 항목 검증 통과)
 - `2026-12-01 13:45` — 일정 탭 모집 중 카풀 일정 취소(운전자 모집 취소·탑승자 예약 취소) 기능 구현 및 DB/채팅방 연동 정리 (8/8 항목 검증 통과)
 - `2026-12-01 12:12` — 운전자 홈 `최근 등록한 카풀` 흰색 카드 제거 및 `오늘의 운행` 네이비 카드 통합 (5/5 항목 검증 통과)
 - `2026-12-01 09:48` — 탑승자 회원가입 시 `Database error saving new user` 수정 (`user_metadata.role` `'passenger'` 통일 및 로그인/세션 매핑 동기화, 4/4 항목 검증 통과)

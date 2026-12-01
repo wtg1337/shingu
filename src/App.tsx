@@ -100,6 +100,7 @@ import {
   applyToCarpool,
   cancelCarpoolApplication,
   cancelCarpoolRide,
+  completeEmptySettlementRide,
   createCarpoolRide,
   decideCarpoolApplication,
   endCarpoolRide,
@@ -4150,6 +4151,18 @@ function DriverHome({
             }}
           >
             <Check /> 운행 종료하기
+          </Button>
+        ) : newestRide?.status === "정산 대기" && approvedPassengerCount === 0 ? (
+          <Button
+            onClick={() => {
+              completeEmptySettlementRide(newestRide.id)
+              showAppToast(
+                "동승자가 없어 운행을 완료 처리했습니다. 새 일정을 등록할 수 있어요.",
+                "info",
+              )
+            }}
+          >
+            <Check /> 운행 완료 처리 (동승자 없음)
           </Button>
         ) : newestRide?.status === "정산 대기" ? (
           <Button

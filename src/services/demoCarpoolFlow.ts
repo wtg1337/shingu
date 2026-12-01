@@ -616,9 +616,51 @@ export function requestSettlementInChat(rideId: string) {
   })
 }
 
+export function completeEmptySettlementRide(rideId: string) {
+  const ride = snapshot.rides.find((item) => item.id === rideId)
+  if (!ride || ride.status === "완료") return
+  const nowIso = new Date().toISOString()
+  save({
+    ...snapshot,
+    rides: snapshot.rides.map((item) =>
+      item.id === rideId
+        ? {
+            ...item,
+            status: "완료",
+            settlementStatus: "정산 완료",
+            endedAt: item.endedAt || nowIso,
+            settledAt: nowIso,
+          }
+        : item,
+    ),
+  })
+  deleteChatRoomsByRideId(rideId)
+  if (isSupabaseConfigured()) {
+    supabaseUpdateRideStatus(rideId, "완료", {
+      endedAt: ride.endedAt || nowIso,
+      settledAt: nowIso,
+      settlementStatus: "정산 완료",
+    }).catch(console.warn)
+  }
+}
+
 export function endCarpoolRide(rideId: string) {
   const ride = snapshot.rides.find((item) => item.id === rideId)
   if (!ride || ride.status !== "모집 중") return
+
+  // 승인된 동승자가 0명이면 정산 대기/채팅방 요청 없이 즉시 운행 완료 처리
+  const approvedPassengers = snapshot.applications.filter(
+    (item) => item.rideId === rideId && item.status === "승인 완료",
+  )
+  if (approvedPassengers.length === 0) {
+    completeEmptySettlementRide(rideId)
+    showAppToast(
+      "승인된 동승자가 없어 정산 없이 운행이 완료 처리되었습니다.",
+      "info",
+    )
+    return
+  }
+
   const endedAt = new Date().toISOString()
   save({
     ...snapshot,
