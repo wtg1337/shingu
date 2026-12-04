@@ -4012,7 +4012,10 @@ function DriverHome({
       (account.name && ride.driverName === account.name)
     )
   })
-  const newestRide = myDriverRides[0]
+  const newestRide =
+    myDriverRides.find((ride) => ride.status === "모집 중") ||
+    myDriverRides.find((ride) => ride.status === "정산 대기") ||
+    myDriverRides[0]
   const newestRideApplications = carpoolFlow.applications.filter(
     (item) => item.rideId === newestRide?.id,
   )
