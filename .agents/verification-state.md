@@ -6,23 +6,27 @@
 ---
 
 ## 현재 작업 (Current Task)
-- **요청 시각**: 2026-12-01 13:56
-- **완료 시각**: 2026-12-01 13:58
-- **작업명**: 동승자 0명 운행 종료 시 `정산 대기` 고착 오류 수정 및 운전자 홈 버튼 초기화 정합성 보강
+- **요청 시각**: 2026-12-04 18:17
+- **완료 시각**: 2026-12-04 18:23
+- **작업명**: OSRM 예상 거리 + 유가 시세 기반 권장 실비 포인트 자동 산출 시스템(옵션 A) 추가 및 문서 동기화
 - **상태**: COMPLETED
 
 ### 요구사항 체크리스트
-- [x] `src/services/demoCarpoolFlow.ts`: `endCarpoolRide(rideId)`에서 승인된 동승자가 0명일 때 `정산 대기` 대신 즉시 `완료`(`settlementStatus: "정산 완료"`, DB `completed`) 처리 및 안내 토스트 표시 완료 (`demoCarpoolFlow.ts:648-660`)
-- [x] `src/services/demoCarpoolFlow.ts`: 이미 `정산 대기`에 갇힌 동승자 0명 카풀을 즉시 완료로 풀 수 있는 `completeEmptySettlementRide(rideId)` 구현 완료 (`demoCarpoolFlow.ts:619-646`)
-- [x] `src/App.tsx` (`DriverHome`): `newestRide.status === "정산 대기"`이면서 `approvedPassengerCount === 0`일 때 `운행 완료 처리 (동승자 없음)` 버튼 표시 및 클릭 시 즉시 `완료` 처리 → `새 카풀 운행 등록하기`로 초기화 완료 (`App.tsx:4154-4165`)
+- [x] `src/services/routeWaypointService.ts`: `FuelType`, `FUEL_PRICE_PRESETS`(휘발유 1,650원/L, 경유 1,520원/L, LPG 1,050원/L), `calculateRecommendedFare` 구현 완료 (`routeWaypointService.ts:852-938`)
+- [x] `src/App.tsx` (`type === "create"`): 유종 선택 칩, OSRM 거리·유가 기반 1인당 권장 실비 포인트 요약 카드, `[권장 실비 적용]` 원클릭 버튼, 비영리 실비 상한 초과 안내 문구 추가 완료 (`App.tsx:8179-8244`)
+- [x] `src/index.css`: `.fuel-fare-card`, `.fuel-type-chips`, `.fuel-fare-apply-btn`, `.fuel-fare-warning` 반응형 스타일 추가 완료 (`index.css:2519-2607`)
+- [x] 노션 수정본(`notion_1_storyboard_screen_spec.md`, `notion_2_urd.md`) 및 시연 대본(`demo_video_script.md`)에 유가 기반 권장 실비 기능 동기 반영 완료
 
 ### 신구길 핵심 회귀 방지 체크
-- [x] 동승자 1명 이상 운행 종료 → 채팅방 정산 요청 → 전원 정산 완료 시 채팅방 자동 삭제 및 `새 카풀 운행 등록하기` 전환 유지
-- [x] `npx.cmd tsc --noEmit` 에러 0건(`TSC_ZERO_ERRORS`) 및 `npm.cmd run build` 에러 0건(`vite build` 1.13s, `dist/assets/index-DerStVUy.js`) 확인
+- [x] 운전자 카풀 등록 → Supabase `carpools` 즉시 저장 및 `users` 행 보장 유지 (DB 스키마 변경 0건)
+- [x] 탑승자 날짜(`bookingDate`) 필터링 및 타 계정 실시간 조회 유지
+- [x] 모바일·PC 동일 아이디(`student_id` → 이메일) 로그인 유지
+- [x] `npx.cmd tsc --noEmit` 에러 0건(`TSC_ZERO_ERRORS`) 및 `npm.cmd run build` 에러 0건(`vite build` 3.25s, `dist/assets/index-CrjAwKdV.js`) 확인
 
 ---
 
 ## 완료 이력 (Completed History)
+- `2026-12-04 18:23` — OSRM 거리 + 유가 시세(휘발유·경유·LPG) 기반 권장 실비 포인트 자동 산출 및 원클릭 적용 구현 + 문서 동기화 (8/8 항목 검증 통과)
 - `2026-12-01 13:58` — 동승자 0명 운행 종료 시 `정산 대기` 고착 오류 수정 및 즉시 완료 처리 버튼 추가 (5/5 항목 검증 통과)
 - `2026-12-01 13:45` — 일정 탭 모집 중 카풀 일정 취소(운전자 모집 취소·탑승자 예약 취소) 기능 구현 및 DB/채팅방 연동 정리 (8/8 항목 검증 통과)
 - `2026-12-01 12:12` — 운전자 홈 `최근 등록한 카풀` 흰색 카드 제거 및 `오늘의 운행` 네이비 카드 통합 (5/5 항목 검증 통과)

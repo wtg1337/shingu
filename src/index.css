@@ -2514,3 +2514,95 @@ h3 { font-size: 16px; }
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* 유가 시세 기반 권장 실비 포인트 자동 산출 카드 */
+.fuel-fare-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: #f5faf2;
+  border: 1px solid #d4e6ca;
+}
+
+.fuel-fare-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fuel-fare-card__head strong {
+  font-size: 12px;
+  color: var(--navy);
+}
+
+.fuel-fare-card__head span {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--green-dark);
+}
+
+.fuel-type-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fuel-type-chip {
+  border: 1px solid #cde0c3;
+  background: #ffffff;
+  color: var(--navy);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fuel-type-chip.active {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #ffffff;
+}
+
+.fuel-fare-card__desc {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #3d5263;
+  word-break: keep-all;
+}
+
+.fuel-fare-card__desc b {
+  color: var(--green-dark);
+}
+
+.fuel-fare-apply-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  border: 1px solid rgba(31, 95, 59, 0.25);
+  background: #e5f3de;
+  color: var(--green-dark);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fuel-fare-apply-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.fuel-fare-warning {
+  color: #c0392b;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}

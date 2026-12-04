@@ -848,3 +848,90 @@ export async function fetchRouteMetrics(params: {
     fallbackUsed: res.fallbackUsed,
   }
 }
+
+// ============================================================================
+// 유가 시세(오피넷 최근 전국 평균 기준) + OSRM 거리 기반 권장 실비 포인트 자동 산출
+// ============================================================================
+export type FuelType = "gasoline" | "diesel" | "lpg"
+
+export type FuelPricePreset = {
+  type: FuelType
+  label: string
+  unitPriceWon: number
+  efficiencyKmPerL: number
+}
+
+export const FUEL_PRICE_PRESETS: Record<FuelType, FuelPricePreset> = {
+  gasoline: {
+    type: "gasoline",
+    label: "휘발유",
+    unitPriceWon: 1650,
+    efficiencyKmPerL: 12,
+  },
+  diesel: {
+    type: "diesel",
+    label: "경유",
+    unitPriceWon: 1520,
+    efficiencyKmPerL: 14,
+  },
+  lpg: {
+    type: "lpg",
+    label: "LPG",
+    unitPriceWon: 1050,
+    efficiencyKmPerL: 9,
+  },
+}
+
+export type RecommendedFareResult = {
+  fuelType: FuelType
+  fuelLabel: string
+  unitPriceWon: number
+  efficiencyKmPerL: number
+  distanceKm: number
+  estimatedFuelCostWon: number
+  recommendedPoints: number
+  maxNonProfitPoints: number
+}
+
+export function calculateRecommendedFare(params: {
+  distanceKm?: number | null
+  fuelType?: FuelType
+  seats?: number | null
+}): RecommendedFareResult {
+  const preset = FUEL_PRICE_PRESETS[params.fuelType || "gasoline"]
+  const safeDistance =
+    typeof params.distanceKm === "number" &&
+    Number.isFinite(params.distanceKm) &&
+    params.distanceKm > 0
+      ? params.distanceKm
+      : 5.0
+  const safeSeats =
+    typeof params.seats === "number" &&
+    Number.isFinite(params.seats) &&
+    params.seats >= 1
+      ? Math.min(4, Math.floor(params.seats))
+      : 1
+
+  // 순수 유류비 = (예상 주행 거리 ÷ 평균 연비) × 리터당 유가
+  const estimatedFuelCostWon = Math.round(
+    (safeDistance / preset.efficiencyKmPerL) * preset.unitPriceWon,
+  )
+  // 통학 실비 분담(기본 유류·감가 보정 600원 포함, 100P 단위 반올림, 최소 500P)
+  const totalShareBaseWon = estimatedFuelCostWon + 600
+  const splitDivisor = Math.max(1, Math.min(safeSeats, 2))
+  const rawPerPerson = totalShareBaseWon / splitDivisor
+  const recommendedPoints = Math.max(500, Math.round(rawPerPerson / 100) * 100)
+  // 영리 목적 방지 실비 권장 상한선 (권장 실비의 2배 또는 최소 3,000 P)
+  const maxNonProfitPoints = Math.max(3000, recommendedPoints * 2)
+
+  return {
+    fuelType: preset.type,
+    fuelLabel: preset.label,
+    unitPriceWon: preset.unitPriceWon,
+    efficiencyKmPerL: preset.efficiencyKmPerL,
+    distanceKm: Number(safeDistance.toFixed(1)),
+    estimatedFuelCostWon,
+    recommendedPoints,
+    maxNonProfitPoints,
+  }
+}

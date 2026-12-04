@@ -153,12 +153,15 @@ import {
   supabaseVerifySchoolEmailOtp,
 } from "./services/supabaseService"
 import {
+  calculateRecommendedFare,
   DIRECT_ROUTE_LABEL,
   fetchRouteMetrics,
   fetchRouteWaypointsFromMapBackend,
   formatRouteMetricsSummary,
+  FUEL_PRICE_PRESETS,
   getExtractedWaypointsSync,
   getRouteMetricsSync,
+  type FuelType,
   type RouteMetricsSummary,
   type WaypointNode,
 } from "./services/routeWaypointService"
@@ -7058,6 +7061,16 @@ function SheetView({
     useState<RouteMetricsSummary>(() =>
       getRouteMetricsSync(createDraft.start, createDraft.destination),
     )
+  const [createFuelType, setCreateFuelType] = useState<FuelType>("gasoline")
+  const createRecommendedFare = useMemo(
+    () =>
+      calculateRecommendedFare({
+        distanceKm: createRouteMetrics.distanceKm,
+        fuelType: createFuelType,
+        seats: Number(createDraft.totalSeats) || 1,
+      }),
+    [createRouteMetrics.distanceKm, createFuelType, createDraft.totalSeats],
+  )
   const [createWaypointsLoading, setCreateWaypointsLoading] = useState(false)
   const [routeWaypointsList, setRouteWaypointsList] = useState<string[]>(
     () => route?.waypointsList || [],
@@ -8172,6 +8185,72 @@ function SheetView({
                 }
                 type="number"
               />
+            </div>
+            <div className="fuel-fare-card">
+              <div className="fuel-fare-card__head">
+                <strong>유가 시세 기반 권장 실비</strong>
+                <span>오피넷 최근 전국 평균</span>
+              </div>
+              <div className="fuel-type-chips" role="group" aria-label="유종 선택">
+                {(["gasoline", "diesel", "lpg"] as FuelType[]).map((ft) => {
+                  const preset = FUEL_PRICE_PRESETS[ft]
+                  const active = createFuelType === ft
+                  return (
+                    <button
+                      type="button"
+                      key={ft}
+                      className={`fuel-type-chip ${active ? "active" : ""}`}
+                      onClick={() => {
+                        setCreateFuelType(ft)
+                        const nextFare = calculateRecommendedFare({
+                          distanceKm: createRouteMetrics.distanceKm,
+                          fuelType: ft,
+                          seats: Number(createDraft.totalSeats) || 1,
+                        })
+                        setCreateDraft((prev) => ({
+                          ...prev,
+                          price: String(nextFare.recommendedPoints),
+                        }))
+                      }}
+                    >
+                      {preset.label} {preset.unitPriceWon.toLocaleString()}원
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="fuel-fare-card__desc">
+                예상 거리 {createRecommendedFare.distanceKm.toFixed(1)}km · 평균
+                연비 {createRecommendedFare.efficiencyKmPerL}km/L 기준 유류비 약{" "}
+                {createRecommendedFare.estimatedFuelCostWon.toLocaleString()}원 →{" "}
+                <b>
+                  1인당 권장 {createRecommendedFare.recommendedPoints.toLocaleString()} P
+                </b>
+              </p>
+              <button
+                type="button"
+                className="fuel-fare-apply-btn"
+                onClick={() => {
+                  setCreateDraft((prev) => ({
+                    ...prev,
+                    price: String(createRecommendedFare.recommendedPoints),
+                  }))
+                  showAppToast(
+                    `권장 실비 요금(${createRecommendedFare.recommendedPoints.toLocaleString()} P)이 적용되었습니다.`,
+                    "success",
+                  )
+                }}
+              >
+                <WalletCards /> 권장 실비{" "}
+                {createRecommendedFare.recommendedPoints.toLocaleString()} P 자동 적용
+              </button>
+              {Number(createDraft.price) >
+                createRecommendedFare.maxNonProfitPoints && (
+                <small className="fuel-fare-warning">
+                  유류비 실비 분담 권장 상한(
+                  {createRecommendedFare.maxNonProfitPoints.toLocaleString()} P)을
+                  초과했습니다. 비영리 통학 카풀 기준에 맞춰 조정해 보세요.
+                </small>
+              )}
             </div>
             <Field
               label="추가 안내 사항"
